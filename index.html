@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruleta Química - IEP LATINO</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #fbfbf7; /* Fondo Marfil / Crema claro */
+            --bg-sidebar: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #cbd5e1;
+            --primary: #0284c7;
+            
+            /* Colores vivos para las familias */
+            --col-alcalino: #ffcbd5;
+            --col-alcalinoterreo: #ffe4ca;
+            --col-terreo: #fef08a;
+            --col-carbonoide: #bbf7d0;
+            --col-nitrogenoide: #99f6e4;
+            --col-calcogeno: #bae6fd;
+            --col-halogeno: #c7d2fe;
+            --col-noble: #fbcfe8;
+            --col-transicion: #f1f5f9;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            background-color: var(--bg-base); color: var(--text-main);
+            font-family: 'Plus Jakarta Sans', sans-serif; height: 100vh;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        
+        /* Encabezado */
+        .app-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0.8rem 2rem; background: #e0cf80;
+            border-bottom: 2px solid var(--border-color); box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .logo-box { padding: 8px 12px; border: 2px solid var(--primary); border-radius: 8px; font-weight: 800; font-size: 0.75rem; color: var(--primary); text-align: center; line-height: 1.1; }
+        .header-title h1 { font-size: 1.6rem; color: #0f172a; font-weight: 800; }
+        .header-meta { text-align: right; border-right: 4px solid var(--primary); padding-right: 1rem; }
+        
+        /* Leyendas de colores */
+        .legends-bar {
+            display: flex; justify-content: center; gap: 15px; padding: 0.5rem;
+            background: #ffffff; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; font-size: 0.75rem;
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+        .legend-color { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.15); }
+
+        /* Estructura Principal */
+        .main-layout { flex-grow: 1; display: grid; grid-template-columns: 280px 1fr; overflow: hidden; }
+        
+        /* Bandeja lateral */
+        .sidebar { background: var(--bg-sidebar); border-right: 2px solid var(--border-color); padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .sidebar h3 { font-size: 0.9rem; color: #0f172a; text-transform: uppercase; text-align: center; border-bottom: 2px solid var(--border-color); padding-bottom: 5px; }
+        
+        /* Contenedor de la tabla */
+        .workspace { padding: 1.5rem; overflow: auto; display: flex; align-items: center; justify-content: center; }
+        .periodic-table-grid {
+            display: grid; grid-template-columns: repeat(18, 55px); grid-template-rows: repeat(7, 62px);
+            gap: 5px; background: #ffffff; padding: 20px; border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04); border: 1px solid var(--border-color);
+        }
+        
+        /* Tarjetas de elementos químicos */
+        .element-card {
+            border: 1px solid rgba(0,0,0,0.12); border-radius: 6px; padding: 4px;
+            display: flex; flex-direction: column; justify-content: space-between; height: 100%;
+            cursor: grab; transition: transform 0.2s, box-shadow 0.2s; background: #ffffff;
+        }
+        .element-card:hover { transform: scale(1.05); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .element-card.dragging { opacity: 0.4; }
+        .element-card.selected-to-place { border: 2px dashed var(--primary); box-shadow: 0 0 10px rgba(2,132,199,0.3); }
+        
+        .card-z { font-family: 'Share Tech Mono', monospace; font-size: 0.7rem; color: #475569; font-weight: 700; }
+        .card-sym { font-size: 1.3rem; font-weight: 800; text-align: center; line-height: 1.1; color: #0f172a; }
+        .card-name { font-size: 0.55rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #334155; font-weight: 600; }
+
+        /* Espacios de la tabla */
+        .cell { border: 1px solid rgba(0,0,0,0.05); border-radius: 6px; height: 100%; position: relative; }
+        .cell.fixed-element { border: 1px solid rgba(0,0,0,0.1); }
+        .cell.drop-zone { border: 2px dashed #cbd5e1; background: #f8fafc; }
+        .cell.drop-zone.hovered { background: #e0f2fe; border-color: var(--primary); }
+        .cell.drop-zone.wrong { animation: shake 0.3s ease-in-out; border-color: #ef4444; background: #fee2e2; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        /* Colores de Fondo de Familias */
+        .f-alcalino { background-color: var(--col-alcalino) !important; }
+        .f-alcalinoterreo { background-color: var(--col-alcalinoterreo) !important; }
+        .f-terreo { background-color: var(--col-terreo) !important; }
+        .f-carbonoide { background-color: var(--col-carbonoide) !important; }
+        .f-nitrogenoide { background-color: var(--col-nitrogenoide) !important; }
+        .f-calcogeno { background-color: var(--col-calcogeno) !important; }
+        .f-halogeno { background-color: var(--col-halogeno) !important; }
+        .f-noble { background-color: var(--col-noble) !important; }
+        .f-transicion { background-color: var(--col-transicion) !important; color: #64748b; }
+
+        /* Pop-up / Modal Moderno Ampliado */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15,23,42,0.4); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-card { background: #ffffff; border-radius: 16px; width: 95%; max-width: 680px; padding: 1.5rem; position: relative; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); border: 1px solid var(--border-color); }
+        .modal-close { position: absolute; top: 12px; right: 15px; background: transparent; border: none; font-size: 1.6rem; cursor: pointer; color: var(--text-muted); }
+        .modal-body { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; margin-top: 10px; }
+        .modal-visual { background: var(--bg-sidebar); border-radius: 12px; padding: 12px; text-align: center; border: 1px solid var(--border-color); display: flex; flex-direction: column; justify-content: space-between; }
+        .element-img { width: 100%; height: 130px; object-fit: cover; border-radius: 8px; margin-top: 8px; border: 1px solid var(--border-color); background: #fff; }
+        
+        .properties-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .info-group { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .info-group h4 { color: var(--primary); font-size: 0.72rem; text-transform: uppercase; margin-bottom: 2px; font-weight: 700; }
+        .info-group p { font-size: 0.82rem; color: #334155; line-height: 1.3; }
+        .highlight-box { background: #f0fdf4; border-left: 4px solid #16a34a; grid-column: span 2; }
+        .highlight-box h4 { color: #16a34a; }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <div style="display: flex; align-items: center; gap: 1.2rem;">
+            <div class="logo-box">IEP<br>LATINO</div>
+            <div class="header-title">
+                <h1>Ruleta Química</h1>
+                <p style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Ubica los elementos interactivos para desbloquear sus propiedades avanzadas</p>
+            </div>
+        </div>
+        <div class="header-meta">
+            <h3 style="color: #000000; font-size: 1.1rem; font-weight: 800;">DÍA DEL LOGRO</h3>
+            <p style="font-size: 0.8rem; color: var(--text-muted); font-weight: 700;">5.° Grado de Secundaria</p>
+        </div>
+    </header>
+
+    <div class="legends-bar">
+        <div class="legend-item"><div class="legend-color f-alcalino"></div>Alcalinos</div>
+        <div class="legend-item"><div class="legend-color f-alcalinoterreo"></div>Alcalinotérreos</div>
+        <div class="legend-item"><div class="legend-color f-transicion"></div>Metales de Transición</div>
+        <div class="legend-item"><div class="legend-color f-terreo"></div>Térreos</div>
+        <div class="legend-item"><div class="legend-color f-carbonoide"></div>Carbonoides</div>
+        <div class="legend-item"><div class="legend-color f-nitrogenoide"></div>Nitrogenoides</div>
+        <div class="legend-item"><div class="legend-color f-calcogeno"></div>Calcógenos</div>
+        <div class="legend-item"><div class="legend-color f-halogeno"></div>Halógenos</div>
+        <div class="legend-item"><div class="legend-color f-noble"></div>Gases Nobles</div>
+    </div>
+
+    <div class="main-layout">
+        <aside class="sidebar">
+            <h3>Elementos por Ubicar</h3>
+            <div id="elements-pool" style="display: flex; flex-direction: column; gap: 6px;"></div>
+        </aside>
+
+        <main class="workspace">
+            <div class="periodic-table-grid" id="table-grid"></div>
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-card">
+            <button class="modal-close" id="close-modal">&times;</button>
+            <div class="modal-body">
+                <div class="modal-visual">
+                    <div>
+                        <span id="m-family-badge" style="font-size:0.65rem; font-weight:bold; text-transform:uppercase; color:var(--primary);">Familia</span>
+                        <h2 id="m-sym" style="font-size: 3.5rem; color: #0f172a; line-height: 1; margin: 2px 0;">H</h2>
+                        <h4 id="m-name" style="color: #334155; font-size: 1.1rem;">Hidrógeno</h4>
+                        <p id="m-z" style="font-family: monospace; font-weight: bold; color: var(--text-muted); font-size: 0.8rem; margin-top:3px;">Z: 1</p>
+                    </div>
+                    <!-- Foto real del colegio o de respaldo -->
+                    <img id="m-img" class="element-img" src="" alt="Elemento del colegio" onerror="this.src='https://images.unsplash.com/photo-1617155093730-a8bf47be792d?w=200&auto=format&fit=crop&q=60'">
+                </div>
+                <div class="properties-grid">
+                    <div class="info-group"><h4>Grupo y Periodo</h4><p id="m-gp"></p></div>
+                    <div class="info-group"><h4>Estado Físico</h4><p id="m-estado"></p></div>
+                    <div class="info-group"><h4>Electronegativid.</h4><p id="m-electro"></p></div>
+                    <div class="info-group"><h4>Radio Atómico</h4><p id="m-radio"></p></div>
+                    <div class="info-group highlight-box"><h4>📍 ¿Dónde lo encontramos en la vida real?</h4><p id="m-ubicacion" style="font-weight:600;"></p></div>
+                    <div class="info-group" style="grid-column: span 2;"><h4>Dato Curioso Extra</h4><p id="m-fact"></p></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Los 25 elementos dinámicos interactivos con todas las propiedades pedidas
+        const ELEMENTOS_INTERACTIVOS = [
+            { z: 1, s: "H", n: "Hidrógeno", fam: "alcalino", c: 1, r: 1, g: "1 (IA)", p: "1", est: "Gaseoso", electro: "2.20", rad: "53 pm", ubi: "Lo encontramos principalmente en el agua (H₂O) y libre como un gas invisible en las capas altas de nuestra atmósfera.", f: "Es el combustible limpio que usan las estrellas y los cohetes espaciales modernos." },
+            { z: 3, s: "Li", n: "Litio", fam: "alcalino", c: 1, r: 2, g: "1 (IA)", p: "2", est: "Sólido", electro: "0.98", rad: "167 pm", ubi: "Lo ubicamos de forma indispensable en las baterías recargables de tus teléfonos celulares, laptops y vehículos eléctricos.", f: "Es el metal más ligero y blando del mundo; ¡tanto que puede flotar encima del agua!" },
+            { z: 11, s: "Na", n: "Sodio", fam: "alcalino", c: 1, r: 3, g: "1 (IA)", p: "3", est: "Sólido", electro: "0.93", rad: "190 pm", ubi: "Lo encontramos diariamente en la mesa de tu casa formando la sal común de cocina (Cloruro de Sodio).", f: "En su estado metálico puro es tan blando que se puede rebanar como si fuera mantequilla." },
+            { z: 19, s: "K", n: "Potasio", fam: "alcalino", c: 1, r: 4, g: "1 (IA)", p: "4", est: "Sólido", electro: "0.82", rad: "243 pm", ubi: "Lo ubicamos en alimentos saludables como el plátano y es vital en fertilizantes para los cultivos agrícolas del campo.", f: "Si echas un trozo puro de potasio al agua, este reacciona explotando con un hermoso fuego lila." },
+            { z: 37, s: "Rb", n: "Rubidio", fam: "alcalino", c: 1, r: 5, g: "1 (IA)", p: "5", est: "Sólido", electro: "0.82", rad: "265 pm", ubi: "Se ubica en la ingeniería de alta precisión, usado para calibrar los Relojes Atómicos de los satélites de navegación GPS.", f: "Es tan reactivo que basta con exponerlo un segundo al aire común para que se incendie solo." },
+            
+            { z: 5, s: "B", n: "Boro", fam: "terreo", c: 13, r: 2, g: "13 (IIIA)", p: "2", est: "Sólido", electro: "2.04", rad: "87 pm", ubi: "Lo ubicamos en los utensilios de vidrio ultra resistentes para microondas (Pyrex) y en los fuegos artificiales de color verde brillante.", f: "Es un elemento crucial para regular y absorber neutrones en las centrales de energía nuclear." },
+            { z: 13, s: "Al", n: "Aluminio", fam: "terreo", c: 13, r: 3, g: "13 (IIIA)", p: "3", est: "Sólido", electro: "1.61", rad: "118 pm", ubi: "Lo ubicamos en los rollos de papel aluminio de la cocina, latas de gaseosa y en las enormes estructuras metálicas de los aviones.", f: "Es, por un amplio margen, el elemento metálico más abundante que compone la corteza de la Tierra." },
+            { z: 31, s: "Ga", n: "Galio", fam: "terreo", c: 13, r: 4, g: "13 (IIIA)", p: "4", est: "Sólido", electro: "1.81", rad: "136 pm", ubi: "Se encuentra dentro de la tecnología de los focos ahorradores y diodos emisores de luz (luces LED) de tu televisor.", f: "Tiene un punto de fusión tan bajo (29.7°C) que si lo sostienes un momento en tu mano se derretirá por completo." },
+            { z: 49, s: "In", n: "Indio", fam: "terreo", c: 13, r: 5, g: "13 (IIIA)", p: "5", est: "Sólido", electro: "1.78", rad: "156 pm", ubi: "Lo ubicamos formando las capas delgadas transparentes y conductoras de las Pantallas Táctiles de celulares y monitores LCD.", f: "Cuando doblas una barra de indio puro, emite un crujido metálico muy curioso que los científicos llaman 'el llanto del indio'." },
+            { z: 81, s: "Tl", n: "Talio", fam: "terreo", c: 13, r: 6, g: "13 (IIIA)", p: "6", est: "Sólido", electro: "1.62", rad: "156 pm", ubi: "Lo ubicamos en la fabricación de lentes especiales para cámaras fotográficas nocturnas y sensores de rayos infrarrojos.", f: "Debido a su letalidad extrema, en el pasado se usaba como ingrediente secreto para venenos indetectables." },
+
+            { z: 7, s: "N", n: "Nitrógeno", fam: "nitrogenoide", c: 15, r: 2, g: "15 (VA)", p: "2", est: "Gaseoso", electro: "3.04", rad: "56 pm", ubi: "Lo encontramos abundantemente a nuestro alrededor, ya que compone las cuatro quintas partes del Aire que respiramos.", f: "En su forma líquida súper fría se usa en la medicina para congelar tejidos y conservar alimentos al instante." },
+            { z: 15, s: "P", n: "Fósforo", fam: "nitrogenoide", c: 15, r: 3, g: "15 (VA)", p: "3", est: "Sólido", electro: "2.19", rad: "98 pm", ubi: "Lo encontramos físicamente en la lija roja lateral de las cajitas de Cerillas (fósforos de cocina) que usas para encender fuego.", f: "Es un elemento vital para la vida: ¡forma los eslabones principales de nuestras cadenas de ADN!" },
+            { z: 33, s: "As", n: "Arsénico", fam: "nitrogenoide", c: 15, r: 4, g: "15 (VA)", p: "4", est: "Sólido", electro: "2.18", rad: "114 pm", ubi: "Se ubica en aleaciones metálicas pesadas para endurecer el plomo y en componentes láser de alta tecnología.", f: "Es históricamente el veneno más famoso del mundo, apodado por siglos como 'el rey de los venenos'." },
+            { z: 51, s: "Sb", n: "Antimonio", fam: "nitrogenoide", c: 15, r: 5, g: "15 (VA)", p: "5", est: "Sólido", electro: "2.05", rad: "133 pm", ubi: "Lo ubicamos mezclado en plásticos y pinturas especiales que actúan como retardantes contra incendios domésticos.", f: "En el antiguo Egipto, las reinas lo trituraban finamente para usarlo como maquillaje negro para delinear sus ojos." },
+            { z: 83, s: "Bi", n: "Bismuto", fam: "nitrogenoide", c: 15, r: 6, g: "15 (VA)", p: "6", est: "Sólido", electro: "2.02", rad: "143 pm", ubi: "Lo encontramos en jarabes farmacéuticos populares para aliviar los dolores de estómago (como el Pepto-Bismol).", f: "Al enfriarse en el laboratorio, crea espectaculares cristales en forma de escaleras con reflejos de arcoíris." },
+
+            { z: 8, s: "O", n: "Oxígeno", fam: "calcogeno", c: 16, r: 2, g: "16 (VIA)", p: "2", est: "Gaseoso", electro: "3.44", rad: "48 pm", ubi: "Lo encontramos libre en el Aire gaseoso que respiras a diario y disuelto en el agua para que los peces respiren.", f: "Cuando se enfría hasta hacerse líquido se vuelve de un hermoso color azul claro y adquiere propiedades magnéticas." },
+            { z: 16, s: "S", n: "Azufre", fam: "calcogeno", c: 16, r: 3, g: "16 (VIA)", p: "3", est: "Sólido", electro: "2.58", rad: "88 pm", ubi: "Lo encontramos en zonas volcánicas, en jabones medicinales para la piel y como ingrediente clave para fabricar pólvora.", f: "Aunque siempre se le culpa por los olores feos, el azufre en su estado totalmente puro no tiene ningún olor." },
+            { z: 34, s: "Se", n: "Selenio", fam: "calcogeno", c: 16, r: 4, g: "16 (VIA)", p: "4", est: "Sólido", electro: "2.55", rad: "103 pm", ubi: "Se encuentra en las células solares fotovoltaicas y en las máquinas fotocopiadoras gracias a su sensibilidad a la luz.", f: "Comer nueces te aporta selenio, un mineral esencial para mantener fuerte el sistema inmune de nuestro cuerpo." },
+            { z: 52, s: "Te", n: "Telurio", fam: "calcogeno", c: 16, r: 5, g: "16 (VIA)", p: "5", est: "Sólido", electro: "2.10", rad: "123 pm", ubi: "Lo ubicamos de forma avanzada en los paneles solares de última generación y para hacer los discos duros CD/DVD estables.", f: "Dato curioso: si absorbes un miligramo de este elemento, tu aliento olerá intensamente a ajo por semanas." },
+            { z: 84, s: "Po", n: "Polonio", fam: "calcogeno", c: 16, r: 6, g: "16 (VIA)", p: "6", est: "Sólido", electro: "2.00", rad: "135 pm", ubi: "Se ubica en cepillos industriales especiales para eliminar la electricidad estática de rollos de películas fotográficas.", f: "Fue descubierto por la célebre científica Marie Curie, quien le puso ese nombre en honor a Polonia, su país natal." },
+
+            { z: 2, s: "He", n: "Helio", fam: "noble", c: 18, r: 1, g: "18 (VIIIA)", p: "1", est: "Gaseoso", electro: "No tiene", rad: "31 pm", ubi: "Lo ubicamos inflando los globos flotantes de las fiestas y en los tanques de aire para buceadores de aguas profundas.", f: "Es tan ligero que si se escapa de tu globo, viaja en línea recta hacia el espacio exterior y abandona la Tierra." },
+            { z: 9, s: "F", n: "Flúor", fam: "halogeno", c: 17, r: 2, g: "17 (VIIA)", p: "2", est: "Gaseoso", electro: "3.98", rad: "42 pm", ubi: "Lo encontramos todos los días añadido en pequeñas dosis dentro de tu Pasta Dental para proteger tus dientes contra las caries.", f: "Es, de manera oficial, el elemento químico más reactivo, agresivo y electronegativo de toda la tabla periódica." },
+            { z: 10, s: "Ne", n: "Neón", fam: "noble", c: 18, r: 2, g: "18 (VIIIA)", p: "2", est: "Gaseoso", electro: "No tiene", rad: "38 pm", ubi: "Lo ubicamos en el interior de los Tubos Fluorescentes de los letreros luminosos y carteles de publicidad en las calles.", f: "Cuando una corriente eléctrica atraviesa este gas en el vacío, brilla con un color naranja-rojizo súper intenso." },
+            { z: 17, s: "Cl", n: "Cloro", fam: "halogeno", c: 17, r: 3, g: "17 (VIIA)", p: "3", est: "Gaseoso", electro: "3.16", rad: "79 pm", ubi: "Lo encontramos en el agua de las piscinas para desinfectar y en la Lejía líquida de limpieza que mamá usa en casa.", f: "En su estado puro es un gas de color verde amarillento que tiene un olor sumamente fuerte y sofocante." },
+            { z: 18, s: "Ar", n: "Argón", fam: "noble", c: 18, r: 3, g: "18 (VIIIA)", p: "3", est: "Gaseoso", electro: "No tiene", rad: "71 pm", ubi: "Lo encontramos metido dentro de los Focos incandescentes tradicionales para proteger el filamento interno y evitar que se queme.", f: "Es el tercer gas más común en el planeta, superando incluso en cantidad al dióxido de carbono del aire." }
+        ];
+
+        // Relleno estático colorido para mantener la estructura visual impecable
+        const ELEMENTOS_FIJOS = [
+            { z: 4, s: "Be", n: "Berilio", fam: "alcalinoterreo", c: 2, r: 2 },
+            { z: 12, s: "Mg", n: "Magnesio", fam: "alcalinoterreo", c: 2, r: 3 },
+            { z: 20, s: "Ca", n: "Calcio", fam: "alcalinoterreo", c: 2, r: 4 },
+            { z: 38, s: "Sr", n: "Estroncio", fam: "alcalinoterreo", c: 2, r: 5 },
+            { z: 56, s: "Ba", n: "Bario", fam: "alcalinoterreo", c: 2, r: 6 },
+            { z: 88, s: "Ra", n: "Radio", fam: "alcalinoterreo", c: 2, r: 7 },
+            { z: 6, s: "C", n: "Carbono", fam: "carbonoide", c: 14, r: 2 },
+            { z: 14, s: "Si", n: "Silicio", fam: "carbonoide", c: 14, r: 3 },
+            { z: 32, s: "Ge", n: "Germanio", fam: "carbonoide", c: 14, r: 4 },
+            { z: 50, s: "Sn", n: "Estaño", fam: "carbonoide", c: 14, r: 5 },
+            { z: 82, s: "Pb", n: "Plomo", fam: "carbonoide", c: 14, r: 6 }
+        ];
+
+        let elementoSeleccionado = null;
+        const grid = document.getElementById('table-grid');
+        const pool = document.getElementById('elements-pool');
+
+        // Generar grilla de la tabla
+        for (let row = 1; row <= 7; row++) {
+            for (let col = 1; col <= 18; col++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.col = col;
+                cell.dataset.row = row;
+
+                const juegoEl = ELEMENTOS_INTERACTIVOS.find(e => e.c === col && e.r === row);
+                const fijoEl = ELEMENTOS_FIJOS.find(e => e.c === col && e.r === row);
+
+                if (juegoEl) {
+                    cell.classList.add('drop-zone');
+                    cell.dataset.correctZ = juegoEl.z;
+                    
+                    cell.addEventListener('dragover', (e) => e.preventDefault());
+                    cell.addEventListener('dragenter', () => cell.classList.add('hovered'));
+                    cell.addEventListener('dragleave', () => cell.classList.remove('hovered'));
+                    cell.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        cell.classList.remove('hovered');
+                        const draggedZ = parseInt(e.dataTransfer.getData('text/plain'));
+                        verificarFicha(draggedZ, cell);
+                    });
+                    cell.addEventListener('click', () => {
+                        if (elementoSeleccionado) {
+                            verificarFicha(elementoSeleccionado, cell);
+                            elementoSeleccionado = null;
+                            document.querySelectorAll('.element-card').forEach(c => c.classList.remove('selected-to-place'));
+                        }
+                    });
+                } else if (fijoEl) {
+                    cell.classList.add('fixed-element', `f-${fijoEl.fam}`);
+                    cell.innerHTML = `
+                        <div class="card-z">${fijoEl.z}</div>
+                        <div class="card-sym">${fijoEl.s}</div>
+                        <div class="card-name">${fijoEl.n}</div>
+                    `;
+                } else if (col >= 3 && col <= 12 && row >= 4) {
+                    cell.classList.add('f-transicion');
+                    cell.style.opacity = "0.4";
+                } else {
+                    cell.style.border = 'none';
+                    cell.style.background = 'transparent';
+                }
+                grid.appendChild(cell);
+            }
+        }
+
+        // Llenar la bandeja de la izquierda
+        const poolItems = [...ELEMENTOS_INTERACTIVOS].sort(() => Math.random() - 0.5);
+        poolItems.forEach(el => {
+            const card = document.createElement('div');
+            card.className = `element-card f-${el.fam}`;
+            card.draggable = true;
+            card.id = `card-${el.z}`;
+            card.innerHTML = `
+                <span class="card-z">${el.z}</span>
+                <span class="card-sym">${el.s}</span>
+                <span class="card-name">${el.n}</span>
+            `;
+
+            card.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', el.z);
+                card.classList.add('dragging');
+            });
+            card.addEventListener('dragend', () => card.classList.remove('dragging'));
+
+            card.addEventListener('click', (e) => {
+                if (card.parentElement.id === 'elements-pool') {
+                    e.stopPropagation();
+                    document.querySelectorAll('.element-card').forEach(c => c.classList.remove('selected-to-place'));
+                    elementoSeleccionado = el.z;
+                    card.classList.add('selected-to-place');
+                }
+            });
+            pool.appendChild(card);
+        });
+
+        function verificarFicha(zId, cell) {
+            const zCorrecto = parseInt(cell.dataset.correctZ);
+            if (zId === zCorrecto) {
+                const targetCard = document.getElementById(`card-${zId}`);
+                targetCard.classList.remove('selected-to-place');
+                targetCard.draggable = false;
+                cell.appendChild(targetCard);
+                cell.className = `cell fixed-element f-${targetCard.classList[1].split('-')[1]}`;
+                cell.style.pointerEvents = 'auto'; 
+
+                targetCard.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    abrirModalCientifico(zId);
+                });
+            } else {
+                cell.classList.add('wrong');
+                setTimeout(() => cell.classList.remove('wrong'), 300);
+            }
+        }
+
+        const modal = document.getElementById('modal');
+        function abrirModalCientifico(zId) {
+            const el = ELEMENTOS_INTERACTIVOS.find(item => item.z === zId);
+            document.getElementById('m-family-badge').innerText = `Familia de los ${el.fam}s`;
+            document.getElementById('m-z').innerText = `Número Atómico (Z): ${el.z}`;
+            document.getElementById('m-sym').innerText = el.s;
+            document.getElementById('m-name').innerText = el.n;
+            
+            // Inyección de las propiedades solicitadas
+            document.getElementById('m-gp').innerText = `Grupo ${el.g} | Periodo ${el.p}`;
+            document.getElementById('m-estado').innerText = el.est;
+            document.getElementById('m-electro').innerText = el.electro;
+            document.getElementById('m-radio').innerText = el.rad;
+            document.getElementById('m-ubicacion').innerText = el.ubi;
+            document.getElementById('m-fact').innerText = el.f;
+            
+            // Ruta de la imagen local de tu carpeta "fotos_colegio"
+            document.getElementById('m-img').src = `fotos_colegio/elemento_${el.z}.jpg`;
+            
+            modal.classList.add('active');
+        }
+
+        document.getElementById('close-modal').addEventListener('click', () => modal.classList.remove('active'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('active'); });
+    </script>
+</body>
+</html>
